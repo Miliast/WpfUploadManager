@@ -326,6 +326,23 @@ public sealed class Workspace : Observable
         Raise(nameof(XFetching), nameof(XLoaded), nameof(CanFetchX), nameof(XTitle), nameof(XAgeText), nameof(XButtonText));
     }
 
+    // "Test data" card, Export half: sends the test data to Gen X.
+    private bool _testDataExporting;
+
+    public async Task ExportTestDataAsync()
+    {
+        if (_testDataExporting) return;
+        _testDataExporting = true;
+        try
+        {
+            await Busy("Exporting test data", Task.Delay(1200)); // stand-in for the upload to the X interface
+        }
+        finally
+        {
+            _testDataExporting = false;
+        }
+    }
+
     /// <summary>Reads the folder into the sidebar tree and fills every field it can match.</summary>
     public void OpenProject(string root)
     {

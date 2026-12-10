@@ -17,7 +17,12 @@ public partial class SetupView : UserControl
 
     private Point? _pressedAt;
 
-    public SetupView() => InitializeComponent();
+    public SetupView()
+    {
+        InitializeComponent();
+        TestData.ImportClick += OnImportTestData;
+        TestData.ExportClick += OnExportTestData;
+    }
 
     private Workspace Ws => (Workspace)DataContext;
 
@@ -34,6 +39,11 @@ public partial class SetupView : UserControl
     private void OnSample(object sender, RoutedEventArgs e) => Ws.LoadSample(single: Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
 
     private void OnFetchX(object sender, RoutedEventArgs e) => _ = Ws.FetchXAsync();
+
+    // "Test data" card (TestDataRow): Import is the same call to X as the button above, Export sends the data back.
+    private void OnImportTestData(object? sender, EventArgs e) => _ = Ws.FetchXAsync();
+
+    private void OnExportTestData(object? sender, EventArgs e) => _ = Ws.ExportTestDataAsync();
 
     private void OnBrowseField(object sender, RoutedEventArgs e)
     {

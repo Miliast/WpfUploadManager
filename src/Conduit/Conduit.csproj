@@ -11,6 +11,8 @@
       PipelineNode    – one pipeline node, its tests and a fake runner that advances them
       WhatsNewWindow  – release timeline (F1); its texts are in Changelog.json, the file to edit for a new release,
                         its pictures and photos in the folder Changelog
+      TestDataRow     – the "Test data" card of the setup screen: Gen Y note + framed Gen X control (Import | Export);
+                        look in TestDataRow.xaml, motion in TestDataRow.xaml.cs
       GlowSweep       – aurora glow overlay for auto-fill (look in GlowSweep.xaml, motion in GlowSweep.xaml.cs)
       PixelLogoLoader – linked from src/LogoLoader: the logo-tile loader shown while fetching or exporting
     Moving to .NET 10 later = change TargetFramework to net10.0-windows, nothing else.

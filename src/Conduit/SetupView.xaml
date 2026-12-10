@@ -18,6 +18,8 @@
     │          ───────────────────────  │  ╰─────────────────────────────────────────────╯ │
     │          [ ✦ Auto-fill 2 fields ] │  ╭ ┆☁┆ Get data from X     For Gen X · from BAX [⭳ Import] ╮ │  second card, 16 below, all quiet
     │          ⭱ Drag files from here … │  ╰─────────────────────────────────────────────╯ │
+    │                                   │  ╭ ┆⇅┆ Test data   GEN Y: By hand …  ╭GEN X: Import │ Export╮ ╮ │  third card, 16 below (TestDataRow)
+    │                                   │  ╰─────────────────────────────────────────────╯ │
     │                                   │   ⓘ Tip: open the whole project folder …        │  pinned to the bottom (screen 1)
     └───────────────────────────────────┴─────────────────────────────────────────────────┘
 
@@ -26,6 +28,7 @@
     Where things live:
       · colours, fonts, buttons .................. App.xaml
       · the mode switch (pill with icons) ........ ModeSwitch.xaml (+ .cs for its motion)
+      · the "Test data" card (Gen X / Gen Y) ..... TestDataRow.xaml (+ .cs for its motion)
       · fields, project tree, auto-fill, X data .. Workspace.cs
       · dialogs, drag & drop, auto-fill glow ..... SetupView.xaml.cs, GlowSweep.xaml
 
@@ -563,6 +566,13 @@
                                 </DockPanel>
                             </Border>
                         </Grid>
+
+                        <!-- ── "Test data" card (Paper 29) ──────────────────────────────────────────────────
+                             16 below the X card, same hairline shell. Gen Y is a text note ("By hand, no interface"),
+                             Gen X one framed control with two halves: Import | Export.
+                             Look, lanes and states: TestDataRow.xaml. Motion (gliding hover field, arrows, aurora): TestDataRow.xaml.cs.
+                             Its two clicks (ImportClick / ExportClick) are connected in the constructor of SetupView.xaml.cs. -->
+                        <local:TestDataRow x:Name="TestData" Margin="0,16,0,0" />
                     </StackPanel>
                 </ScrollViewer>
 
