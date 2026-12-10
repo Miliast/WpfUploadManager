@@ -441,8 +441,8 @@
                     </Grid>
                 </Grid>
                 <TextBlock x:Name="Specs" DockPanel.Dock="Right" Text="{Binding DataContext.SpecCountText, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                           FontSize="12" Foreground="{StaticResource Subtle}" VerticalAlignment="Center" Visibility="Collapsed" />
-                <TextBlock Text="{Binding Name}" Margin="12,0,8,0" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                           FontSize="12" Foreground="{DynamicResource ShellSubtle}" VerticalAlignment="Center" Visibility="Collapsed" />
+                <TextBlock Text="{Binding Name}" Margin="12,0,8,0" FontWeight="Medium" Foreground="{DynamicResource ShellInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsFolder}" Value="True">
@@ -464,11 +464,11 @@
         <Border DockPanel.Dock="Left" Width="300" Background="Transparent">
             <StackPanel Margin="16,18">
                 <StackPanel Margin="4,0">
-                    <TextBlock Text="THIS RUN" Style="{StaticResource SectionLabel}" />
-                    <TextBlock Text="{Binding ProjectName}" Margin="0,6,0,0" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding ModeText}" Margin="0,6,0,0" Foreground="{StaticResource Muted}" />
+                    <TextBlock Text="THIS RUN" Style="{StaticResource SectionLabel}" Foreground="{DynamicResource ShellMuted}" />
+                    <TextBlock Text="{Binding ProjectName}" Margin="0,6,0,0" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ShellInk}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding ModeText}" Margin="0,6,0,0" Foreground="{DynamicResource ShellMuted}" />
                 </StackPanel>
-                <TextBlock Text="INPUTS" Style="{StaticResource SectionLabel}" Margin="4,22,0,8" />
+                <TextBlock Text="INPUTS" Style="{StaticResource SectionLabel}" Foreground="{DynamicResource ShellMuted}" Margin="4,22,0,8" />
                 <ItemsControl ItemsSource="{Binding Slots}" ItemTemplate="{StaticResource InputTemplate}" Focusable="False" />
             </StackPanel>
         </Border>

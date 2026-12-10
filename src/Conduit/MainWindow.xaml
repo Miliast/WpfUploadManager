@@ -31,7 +31,7 @@
         WindowStartupLocation="CenterScreen"
         Icon="{StaticResource LogoImage}"
         FontFamily="{StaticResource Sans}" FontSize="13"
-        Foreground="{StaticResource Black}" Background="{StaticResource Shell}"
+        Foreground="{DynamicResource ShellInk}" Background="{DynamicResource ShellBackground}"
         UseLayoutRounding="True"
         PreviewKeyDown="OnPreviewKeyDown">
 
@@ -61,8 +61,8 @@
             <Setter Property="Width" Value="34" />
             <Setter Property="Height" Value="30" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="Background" Value="{StaticResource Chip}" />
-            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="Background" Value="{DynamicResource ShellChip}" />
+            <Setter Property="Foreground" Value="{DynamicResource ShellInk}" />
             <Setter Property="local:Look.CornerRadius" Value="15" />
             <Setter Property="ToolTip" Value="Logs (Ctrl+L)" />
             <Style.Triggers>
@@ -79,7 +79,7 @@
                         <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
                         <Condition Binding="{Binding IsFinished}" Value="False" />
                     </MultiDataTrigger.Conditions>
-                    <Setter Property="Background" Value="{StaticResource ChipHover}" />
+                    <Setter Property="Background" Value="{DynamicResource ShellChipHover}" />
                 </MultiDataTrigger>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
@@ -103,7 +103,7 @@
         <Style x:Key="Btn.Caption" TargetType="Button">
             <Setter Property="Width" Value="46" />
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="Foreground" Value="{DynamicResource ShellInk}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -116,10 +116,10 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#140B0D12" />
+                    <Setter Property="Background" Value="{DynamicResource ShellBtnHover}" />
                 </Trigger>
                 <Trigger Property="IsPressed" Value="True">
-                    <Setter Property="Background" Value="#240B0D12" />
+                    <Setter Property="Background" Value="{DynamicResource ShellBtnPressed}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -154,6 +154,7 @@
             </Style>
         </Border.Style>
 
+    <Grid>
     <DockPanel>
 
         <!-- ══ Top bar ═══════════════════════════════════════════════════════════════════════════════
@@ -227,20 +228,20 @@
                                 <!-- Own logo (Assets\logo.png), set in code-behind when present. -->
                                 <Image x:Name="BrandImage" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" />
                             </Grid>
-                            <TextBlock Text="Conduit" Margin="10,0,0,0" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
+                            <TextBlock Text="Conduit" Margin="10,0,0,0" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellInk}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <TextBlock Text="/" Margin="14,0" Foreground="{StaticResource Faintest}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Crumb}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Text="/" Margin="14,0" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Crumb}" FontWeight="SemiBold" Foreground="{DynamicResource ShellInk}" VerticalAlignment="Center" />
                 </StackPanel>
 
                 <!-- ── Setup: "5 files missing" / "Ready · 160 tests" + Run pipelines (34 high) ───────── -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True"
                             Visibility="{Binding IsSetup, Converter={StaticResource VisibleWhen}}">
                     <Grid VerticalAlignment="Center">
-                        <TextBlock Text="{Binding MissingText}" Foreground="{StaticResource Muted}"
+                        <TextBlock Text="{Binding MissingText}" Foreground="{DynamicResource ShellMuted}"
                                    Visibility="{Binding IsReady, Converter={StaticResource CollapsedWhen}}" />
-                        <TextBlock Foreground="{StaticResource Muted}" Visibility="{Binding IsReady, Converter={StaticResource VisibleWhen}}">
+                        <TextBlock Foreground="{DynamicResource ShellMuted}" Visibility="{Binding IsReady, Converter={StaticResource VisibleWhen}}">
                             <Run Text="Ready" Foreground="{StaticResource Green}" FontWeight="SemiBold" /><Run Text="{Binding PlannedTestsText, Mode=OneWay}" />
                         </TextBlock>
                     </Grid>
@@ -257,11 +258,11 @@
                      All 30 high (Export 32) and 14 px apart. -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True"
                             Visibility="{Binding IsRun, Converter={StaticResource VisibleWhen}}">
-                    <Border Height="30" CornerRadius="15" Padding="12,0" Margin="0,0,14,0" Background="{StaticResource Chip}"
+                    <Border Height="30" CornerRadius="15" Padding="12,0" Margin="0,0,14,0" Background="{DynamicResource ShellChip}"
                             Visibility="{Binding IsRunning, Converter={StaticResource VisibleWhen}}">
                         <StackPanel Orientation="Horizontal">
                             <Ellipse Width="6" Height="6" Fill="{StaticResource Blue}" />
-                            <TextBlock Text="{Binding ElapsedText}" Margin="8,0,0,0" Style="{StaticResource MonoText}" FontWeight="Medium" />
+                            <TextBlock Text="{Binding ElapsedText}" Margin="8,0,0,0" Style="{StaticResource MonoText}" FontWeight="Medium" Foreground="{DynamicResource ShellInk}" />
                         </StackPanel>
                     </Border>
 
@@ -308,6 +309,27 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+
+                <!-- ── Seasonal Team Sunflower Winter toggle (1-click opt-in, 0 % overhead when off) ─── -->
+                <Button x:Name="WinterToggle" DockPanel.Dock="Right" Width="30" Height="30" Margin="0,0,12,0" Padding="0"
+                        local:Look.CornerRadius="15" Click="OnToggleWinter" WindowChrome.IsHitTestVisibleInChrome="True"
+                        ToolTip="Winter mode · Team Sunflower (Ctrl+Shift+W)">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Btn}">
+                            <Setter Property="Background" Value="{DynamicResource ShellChip}" />
+                            <Setter Property="Foreground" Value="{DynamicResource ShellMuted}" />
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                            <Setter Property="BorderThickness" Value="1" />
+                            <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource ShellChipHover}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource ShellInk}" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <local:PathIcon Data="{StaticResource Geo.Snowflake}" Width="14" Height="14" StrokeThickness="1.35" />
+                </Button>
             </DockPanel>
         </Border>
 
@@ -330,5 +352,9 @@
             </Grid>
         </Grid>
     </DockPanel>
+
+    <!-- Seasonal Team Sunflower winter overlay (snowfall, swaying fairy lights, sheet snowplow & interactive sidebar snowman rolling). -->
+    <local:WinterOverlay x:Name="Winter" ShowSidebarScene="{Binding IsRun}" />
+    </Grid>
     </Border>
 </Window>

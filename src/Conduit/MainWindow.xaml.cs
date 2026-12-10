@@ -33,7 +33,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = _ws;
         _ws.ProgressChanged += (_, _) => UpdateTaskbar();
-        _ws.RunFinished += (_, _) => { if (!IsActive) Flash(); };
+        _ws.RunFinished += (_, _) =>
+        {
+            if (!IsActive) Flash();
+            if (_ws.TotalFailed == 0) Winter.TriggerSantaSleigh();
+        };
         _ws.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Workspace.IsBusy) && _ws.IsBusy) ShowBusy(); };
         Loader.Landed += (_, _) => HideBusy();
         ApplyOwnLogo();
@@ -66,12 +70,9 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        // Windows 11: shell-grey title bar + hairline border. The title bar itself is drawn by MainWindow.xaml
-        // (WindowChrome), this only colours the thin native frame around it.
+        // Windows 11: shell-grey (or winter night-blue) title bar + hairline border.
         var hwnd = new WindowInteropHelper(this).Handle;
-        int caption = 0x00EBE7E6, border = 0x00DAD6D5; // COLORREF = 0x00BBGGRR
-        _ = DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int));
-        _ = DwmSetWindowAttribute(hwnd, 34, ref border, sizeof(int));
+        WinterTheme.ApplyWindowFrame(this, WinterTheme.IsEnabled);
 
         // Taskbar hover preview: Windows asks this window for the picture instead of shrinking the whole window.
         _hwnd = hwnd;
@@ -116,6 +117,7 @@ public partial class MainWindow : Window
         await Setup.CommitTypedPathAsync();
         await _ws.WhenPathsChecked();
         _ws.StartRun();
+        Winter.TriggerSnowplow();
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -130,6 +132,12 @@ public partial class MainWindow : Window
         if (e.Key == Key.F1)
         {
             new WhatsNewWindow { Owner = this }.ShowDialog();
+            e.Handled = true;
+            return;
+        }
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.W)
+        {
+            ToggleWinterMode();
             e.Handled = true;
             return;
         }
@@ -149,6 +157,23 @@ public partial class MainWindow : Window
     }
 
     private void OnRunClick(object sender, RoutedEventArgs e) => _ = RunAfterPathsAsync();
+
+    private void OnToggleWinter(object sender, RoutedEventArgs e) => ToggleWinterMode();
+
+    private void ToggleWinterMode()
+    {
+        bool on = WinterTheme.Toggle(this);
+        if (on)
+        {
+            WinterToggle.Foreground = WinterTheme.Freeze(new SolidColorBrush(Color.FromRgb(0x7D, 0xD3, 0xFC)));
+            WinterToggle.BorderBrush = WinterTheme.Freeze(new SolidColorBrush(Color.FromArgb(0x66, 0x7D, 0xD3, 0xFC)));
+        }
+        else
+        {
+            WinterToggle.ClearValue(ForegroundProperty);
+            WinterToggle.ClearValue(BorderBrushProperty);
+        }
+    }
 
     private void OnToggleLogs(object sender, RoutedEventArgs e) => _ws.ToggleLogs();
 
