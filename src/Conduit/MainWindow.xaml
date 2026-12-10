@@ -313,7 +313,7 @@
                 <!-- ── Seasonal Team Sunflower Winter toggle (1-click opt-in, 0 % overhead when off) ─── -->
                 <Button x:Name="WinterToggle" DockPanel.Dock="Right" Width="30" Height="30" Margin="0,0,12,0" Padding="0"
                         local:Look.CornerRadius="15" Click="OnToggleWinter" WindowChrome.IsHitTestVisibleInChrome="True"
-                        ToolTip="Winter mode · Team Sunflower (Ctrl+Shift+W)">
+                        ToolTip="Winter-Modus · Team Sunflower — Schnee wischen, Schneemänner rollen &amp; Geheimnisse entdecken (Ctrl+Shift+W)">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource Btn}">
                             <Setter Property="Background" Value="{DynamicResource ShellChip}" />

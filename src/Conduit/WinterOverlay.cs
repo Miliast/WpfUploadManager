@@ -17,7 +17,7 @@ namespace Conduit;
 ///       stack 3 balls and a high-craft Snowman pops to life! Click the shovel to launch the snowplow &amp; reset.
 /// Completely detached (0 % CPU) when <see cref="WinterTheme.IsEnabled"/> is false, minimized or over RDP.
 /// </summary>
-internal sealed class WinterOverlay : FrameworkElement
+internal sealed partial class WinterOverlay : FrameworkElement
 {
     public static readonly DependencyProperty ShowSidebarSceneProperty = DependencyProperty.Register(
         nameof(ShowSidebarScene), typeof(bool), typeof(WinterOverlay),
@@ -90,14 +90,6 @@ internal sealed class WinterOverlay : FrameworkElement
     private double _stackBounce;  // spring timer on ball landing
     private double _hintOpacity;
 
-    // Snowman build slots on the right side of the 300 px sidebar (up to 3 snowmen!)
-    private static readonly (double X, double Scale)[] SnowmanSlots =
-    [
-        (238, 1.00),
-        (184, 0.90),
-        (268, 0.78),
-    ];
-
     // Frozen vector geometries for the lush 5-tier evergreen tree & hills (created once, zero nested classes)
     private static readonly Geometry HillFar = ParseGeo("M 0,382 C 48,358 118,364 186,376 C 234,384 270,368 300,374 L 300,460 L 0,460 Z");
     private static readonly Geometry HillMid = ParseGeo("M 0,400 C 66,382 138,394 210,388 C 252,385 280,390 300,396 L 300,460 L 0,460 Z");
@@ -149,9 +141,8 @@ internal sealed class WinterOverlay : FrameworkElement
         (86, 358, 0.96, -8), (144, 360, 0.93, 12),
     ];
 
-    // Pre-baked static backdrop & tree (drawn in TWO cached GPU commands per frame instead of ~260 Draw calls,
-    // while letting the tree shake, tip over, ride on the Golf 2 roof and regrow smoothly!).
-    private static readonly DrawingGroup StaticBackdrop = BuildStaticBackdrop();
+    // Pre-baked static Team Sunflower tree (drawn in a single cached GPU command per frame instead of ~180 Draw calls,
+    // while letting the tree shake, lean, tip over and regrow smoothly!).
     private static readonly DrawingGroup StaticTree = BuildStaticTree();
 
     private static Geometry ParseGeo(string path)
@@ -159,30 +150,6 @@ internal sealed class WinterOverlay : FrameworkElement
         var g = Geometry.Parse(path);
         g.Freeze();
         return g;
-    }
-
-    private static DrawingGroup BuildStaticBackdrop()
-    {
-        var group = new DrawingGroup();
-        using (var dc = group.Open())
-        {
-            dc.DrawGeometry(WinterTheme.GroundFarBrush, null, HillFar);
-            dc.DrawGeometry(WinterTheme.GroundMidBrush, null, HillMid);
-            dc.DrawGeometry(WinterTheme.GroundFrontBrush, null, HillFront);
-            dc.DrawEllipse(WinterTheme.IceShadow, null, new Point(30, 414), 12, 3.2);
-
-            // Antique wrought-iron lantern post & housing
-            dc.DrawGeometry(null, WinterTheme.IronPen, LanternPost);
-            dc.DrawGeometry(null, WinterTheme.IronThinPen, LanternScroll);
-            dc.DrawRoundedRectangle(WinterTheme.HatBody, null, new Rect(22, 410, 12, 5), 2, 2);
-            dc.DrawGeometry(WinterTheme.HatBody, null, LanternRoof);
-            dc.DrawGeometry(WinterTheme.PureWhite, null, LanternSnow);
-            dc.DrawRoundedRectangle(WinterTheme.BulbWarmCore, WinterTheme.IronThinPen, new Rect(36.5, 321, 11, 14), 2, 2);
-            dc.DrawRoundedRectangle(WinterTheme.PureWhite, null, new Rect(39, 323, 6, 10), 1.5, 1.5);
-            dc.DrawRoundedRectangle(WinterTheme.HatBody, null, new Rect(38, 335, 8, 3), 1, 1);
-        }
-        group.Freeze();
-        return group;
     }
 
     private static DrawingGroup BuildStaticTree()
@@ -256,6 +223,7 @@ internal sealed class WinterOverlay : FrameworkElement
     public void TriggerSantaSleigh()
     {
         if (!WinterTheme.IsEnabled || _santaActive || !SystemParameters.ClientAreaAnimation) return;
+        if (TryQueueBackgroundCelebration()) return;
         _santaActive = true;
         _santaProgress = 0;
         _nextSantaAt = _time + 600.0 + (_rng.NextDouble() * 300.0);
@@ -269,6 +237,7 @@ internal sealed class WinterOverlay : FrameworkElement
             win.StateChanged += OnWindowStateChanged;
             win.Activated += OnWindowActivationChanged;
             win.Deactivated += OnWindowActivationChanged;
+            AttachUpgradesToWindow(win);
         }
         SyncLoop();
     }
@@ -280,6 +249,7 @@ internal sealed class WinterOverlay : FrameworkElement
             win.StateChanged -= OnWindowStateChanged;
             win.Activated -= OnWindowActivationChanged;
             win.Deactivated -= OnWindowActivationChanged;
+            DetachUpgradesFromWindow(win);
         }
         StopLoop();
     }
@@ -289,6 +259,7 @@ internal sealed class WinterOverlay : FrameworkElement
     private void OnWindowActivationChanged(object? sender, EventArgs e)
     {
         _windowActive = Window.GetWindow(this)?.IsActive ?? true;
+        OnWindowActivationUpgraded(_windowActive);
     }
 
     private void OnWinterThemeChanged(object? sender, EventArgs e)
@@ -429,7 +400,7 @@ internal sealed class WinterOverlay : FrameworkElement
         {
             AdvanceSnowballRoll(p.X, snowGroundY, dx);
         }
-        else if (onSnow && !_hoverMitten && !_hoverShovel && !_hoverTrunk && _snowmen.Count < SnowmanSlots.Length && !_flying.Active)
+        else if (onSnow && !_hoverMitten && !_hoverShovel && !_hoverTrunk && _snowmen.Count < SnowmanSlots25D.Length && !_flying.Active)
         {
             // Even WITHOUT clicking: moving quickly across the snowdrift starts rolling a snowball!
             double speed = Math.Abs(dx) + (Math.Abs(dy) * 0.35);
@@ -472,7 +443,7 @@ internal sealed class WinterOverlay : FrameworkElement
         // Secret Gimmick B trigger: 3× click on the tree trunk → Axe chop → VW Golf 2 pickup → regrow!
         if (_treeState == 0 && TrunkHitRect.Contains(p))
         {
-            ChopTreeTrunk();
+            ChopTreeTrunkUpgraded();
             e.Handled = true;
             return;
         }
@@ -487,10 +458,12 @@ internal sealed class WinterOverlay : FrameworkElement
 
         if (MittenHitRect.Contains(p))
         {
-            // Helpful nudge: if all 3 snowmen exist, make room; otherwise show the rolling hint!
-            if (_snowmen.Count >= SnowmanSlots.Length) ClearSidebarSnowmen();
+            // Discoverability helper: clicking the mitten spawns a starter snowball right in the snowdrift!
+            if (_snowmen.Count >= SnowmanSlots25D.Length) ClearSidebarSnowmen();
             _hintOpacity = 1.0;
-            SpawnSnowBurst(190, ActualHeight - 48, 10, gold: false);
+            StartRollingBall(146, ActualHeight - 40);
+            if (_rolling.Active) _rolling.Radius = Math.Min(_rolling.TargetRadius * 0.62, 11.5);
+            SpawnSnowBurst(146, ActualHeight - 44, 10, gold: false);
             e.Handled = true;
             return;
         }
@@ -498,28 +471,11 @@ internal sealed class WinterOverlay : FrameworkElement
         // Start dragging a growing snowball anywhere on the snowdrift!
         if (p.X >= 10 && p.X <= SidebarWidth - 6 && p.Y >= ActualHeight - 120)
         {
-            if (_snowmen.Count >= SnowmanSlots.Length) ClearSidebarSnowmen();
+            if (_snowmen.Count >= SnowmanSlots25D.Length) ClearSidebarSnowmen();
             _isDraggingRoll = true;
             CaptureMouse();
-            StartRollingBall(p.X, ActualHeight - 44);
+            StartRollingBall(p.X, ActualHeight - 40);
             e.Handled = true;
-        }
-    }
-
-    private void ChopTreeTrunk()
-    {
-        if (_treeState != 0) return;
-        _chopCount++;
-        _chopAnim = 1.0;
-        double trunkY = ActualHeight - 58;
-        SpawnSnowBurst(126, trunkY, 7, gold: true);
-        SpawnSnowBurst(116, trunkY - 95, 10, gold: false);
-
-        if (_chopCount >= 3)
-        {
-            _treeState = 1; // Falling!
-            _treePhaseTime = 0;
-            _chopCount = 0;
         }
     }
 
@@ -559,9 +515,9 @@ internal sealed class WinterOverlay : FrameworkElement
 
     private void StartRollingBall(double x, double groundY)
     {
-        if (_flying.Active || _snowmen.Count >= SnowmanSlots.Length) return;
+        if (_flying.Active || _snowmen.Count >= SnowmanSlots25D.Length) return;
         int slotIdx = _snowmen.Count;
-        double scale = SnowmanSlots[slotIdx].Scale;
+        double scale = SnowmanSlots25D[slotIdx].Scale;
         double targetRadius = _stackBalls switch
         {
             0 => 22.0 * scale,
@@ -616,7 +572,7 @@ internal sealed class WinterOverlay : FrameworkElement
                     Radius = 1.4 + (_rng.NextDouble() * 1.8),
                     Life = 0.48,
                     MaxLife = 0.48,
-                    IsGold = false,
+                    Kind = 0,
                 });
             }
         }
@@ -632,10 +588,10 @@ internal sealed class WinterOverlay : FrameworkElement
 
     private void LaunchRolledBallToStack()
     {
-        if (!_rolling.Active || _snowmen.Count >= SnowmanSlots.Length) return;
+        if (!_rolling.Active || _snowmen.Count >= SnowmanSlots25D.Length) return;
         int slotIdx = _snowmen.Count;
-        var (slotX, scale) = SnowmanSlots[slotIdx];
-        double baseY = ActualHeight - 40;
+        var (slotX, slotGroundY, scale) = SnowmanSlots25D[slotIdx];
+        double baseY = (ActualHeight - 456) + slotGroundY;
         double targetY = _stackBalls switch
         {
             0 => baseY - (20 * scale),
@@ -668,11 +624,11 @@ internal sealed class WinterOverlay : FrameworkElement
 
     private void ClearSidebarSnowmen()
     {
-        double baseY = ActualHeight - 48;
+        double topY = ActualHeight - 456;
         foreach (var sm in _snowmen)
         {
-            var (sx, _) = SnowmanSlots[sm.SlotIndex];
-            SpawnSnowBurst(sx, baseY - 25, 16, gold: false);
+            var (sx, sy, _) = SnowmanSlots25D[sm.SlotIndex];
+            SpawnSnowBurst(sx, topY + sy - 25, 16, gold: false);
         }
         _snowmen.Clear();
         _stackBalls = 0;
@@ -681,25 +637,8 @@ internal sealed class WinterOverlay : FrameworkElement
         _rollTrail.Clear();
     }
 
-    private void SpawnSnowBurst(double x, double y, int count, bool gold)
-    {
-        for (int i = 0; i < count && _particles.Count < 110; i++)
-        {
-            double ang = _rng.NextDouble() * Math.PI * 2;
-            double spd = 30 + (_rng.NextDouble() * (gold ? 95 : 65));
-            _particles.Add(new Particle
-            {
-                X = x,
-                Y = y,
-                Vx = Math.Cos(ang) * spd,
-                Vy = (Math.Sin(ang) * spd) - 35,
-                Radius = gold ? 2.0 + (_rng.NextDouble() * 2.2) : 1.8 + (_rng.NextDouble() * 2.0),
-                Life = gold ? 0.85 : 0.55,
-                MaxLife = gold ? 0.85 : 0.55,
-                IsGold = gold,
-            });
-        }
-    }
+    private void SpawnSnowBurst(double x, double y, int count, bool gold) =>
+        SpawnTypedBurst(x, y, count, gold ? (byte)1 : (byte)0);
 
     // ── Frame Update Loop ──
 
@@ -715,7 +654,7 @@ internal sealed class WinterOverlay : FrameworkElement
         //   · 60 FPS during active motion (rolling snowball, flying ball, snowplow driving, snowman pop)
         //   · 30 FPS during calm ambient snowfall while window is focused
         //   · 10 FPS while window is in the background (saves battery while working in other apps)
-        bool highMotion = _rolling.Active || _flying.Active || _plowActive || _santaActive || _treeState != 0 || _chopAnim > 0 || _stackBounce > 0 || _particles.Count > 0;
+        bool highMotion = _rolling.Active || _flying.Active || _plowActive || _santaActive || _treeState != 0 || _chopAnim > 0 || _stackBounce > 0 || _particles.Count > 0 || IsUpgradeHighMotion;
         double minInterval = highMotion ? (1.0 / 60.0) : _windowActive ? (1.0 / 30.0) : (1.0 / 10.0);
         _renderAccum += rawDt;
         if (_renderAccum < minInterval) return;
@@ -767,54 +706,8 @@ internal sealed class WinterOverlay : FrameworkElement
             TriggerSnowplow();
         }
 
-        // 2. Update Pixel-Art Blue Snowplow Buggy driving across the top edge of the white sheet!
-        if (_plowActive)
-        {
-            double plowSpeed = 135.0; // px/sec – charming, unhurried chug!
-            _plowX += plowSpeed * dt;
-            double bladeTipX = _plowX + 64;
-            int bladeBin = (int)((bladeTipX - sheetLeft) / sheetWidth * (HeightmapBins - 1));
-
-            if (bladeBin >= 0 && bladeBin < HeightmapBins)
-            {
-                float cleared = 0;
-                for (int b = Math.Max(0, bladeBin - 6); b <= bladeBin; b++)
-                {
-                    cleared += _sheetSnow[b];
-                    _sheetSnow[b] *= 0.12f;
-                }
-                _plowWaveHeight = Math.Clamp((_plowWaveHeight * 0.94) + (cleared * 0.18), 5.0, 21.0);
-
-                // Push mass gently ahead of the blade.
-                for (int k = 1; k <= 8 && bladeBin + k < HeightmapBins; k++)
-                {
-                    float ridge = (float)(_plowWaveHeight * Math.Exp(-k * 0.28));
-                    if (_sheetSnow[bladeBin + k] < ridge) _sheetSnow[bladeBin + k] = ridge;
-                }
-
-                // Spray white snow arcs over the plow blade + puff exhaust behind the tractor!
-                if (_rng.NextDouble() < 0.72 && _particles.Count < 110)
-                {
-                    _particles.Add(new Particle
-                    {
-                        X = bladeTipX + 2,
-                        Y = TopBarHeight - 8 - (_rng.NextDouble() * 8),
-                        Vx = 28 + (_rng.NextDouble() * 54),
-                        Vy = -(36 + (_rng.NextDouble() * 52)),
-                        Radius = 1.6 + (_rng.NextDouble() * 2.0),
-                        Life = 0.55,
-                        MaxLife = 0.55,
-                        IsGold = false,
-                    });
-                }
-            }
-
-            if (_plowX > w + 48)
-            {
-                _plowActive = false;
-                _plowWaveHeight = 0;
-            }
-        }
+        // 2. Update Municipal Orange Vector Snowplow Truck driving across the top edge of the white sheet!
+        UpdateOrangeSnowplowUpgraded(dt, w, sheetLeft, sheetWidth);
 
         // 3. Update rolling idle timeout (for no-click fast scrub).
         if (_rolling.Active && !_isDraggingRoll)
@@ -839,7 +732,7 @@ internal sealed class WinterOverlay : FrameworkElement
                 _stackBounce = 1.0;
                 SpawnSnowBurst(_flying.TargetX, _flying.TargetY, 12, gold: false);
 
-                if (_stackBalls >= 3 && _snowmen.Count < SnowmanSlots.Length)
+                if (_stackBalls >= 3 && _snowmen.Count < SnowmanSlots25D.Length)
                 {
                     int slotIdx = _snowmen.Count;
                     _snowmen.Add(new Snowman
@@ -903,91 +796,15 @@ internal sealed class WinterOverlay : FrameworkElement
                     Radius = 1.4 + (_rng.NextDouble() * 1.8),
                     Life = 0.72,
                     MaxLife = 0.72,
-                    IsGold = true,
+                    Kind = 1,
                 });
             }
         }
 
-        // 7. Update Gimmick B: Axe chop → Timber → VW Golf 2 pickup → Sprout regrows!
-        if (_chopAnim > 0) _chopAnim = Math.Max(0, _chopAnim - (dt * 2.9));
-        if (_treeState != 0)
-        {
-            _treePhaseTime += dt;
-            double topY = h - 456;
-            switch (_treeState)
-            {
-                case 1: // Falling (0.75 s)
-                    if (_treePhaseTime >= 0.75)
-                    {
-                        SpawnSnowBurst(212, topY + 392, 18, gold: false);
-                        _treeState = 2; // GolfArriving
-                        _treePhaseTime = 0;
-                        _golfX = -225;
-                    }
-                    break;
-                case 2: // GolfArriving (1.35 s, pulls smoothly in from left to x=34)
-                {
-                    double t = Math.Min(1.0, _treePhaseTime / 1.35);
-                    double ease = 1.0 - Math.Pow(1.0 - t, 3);
-                    double nextX = -225 + (259 * ease);
-                    _golfWheelDeg += (nextX - _golfX) * 3.8;
-                    _golfX = nextX;
-                    if (t >= 1.0)
-                    {
-                        _treeState = 3; // GolfLoading (strap tree onto roof!)
-                        _treePhaseTime = 0;
-                        SpawnSnowBurst(128, topY + 332, 10, gold: false);
-                    }
-                    break;
-                }
-                case 3: // GolfLoading (0.55 s)
-                    if (_treePhaseTime >= 0.55)
-                    {
-                        _treeState = 4; // GolfDeparting
-                        _treePhaseTime = 0;
-                    }
-                    break;
-                case 4: // GolfDeparting (1.75 s, chugs out right behind the white sheet!)
-                {
-                    double t = Math.Min(1.0, _treePhaseTime / 1.75);
-                    double ease = t * t * (2.2 - (1.2 * t));
-                    double nextX = 34 + (310 * ease);
-                    _golfWheelDeg += (nextX - _golfX) * 3.8;
-                    _golfX = nextX;
-                    if (_rng.NextDouble() < 0.45 && _particles.Count < 110 && _golfX < SidebarWidth + 10)
-                    {
-                        _particles.Add(new Particle
-                        {
-                            X = _golfX + 12,
-                            Y = topY + 402,
-                            Vx = -(18 + (_rng.NextDouble() * 24)),
-                            Vy = -(14 + (_rng.NextDouble() * 18)),
-                            Radius = 2.5 + (_rng.NextDouble() * 2.5),
-                            Life = 0.55,
-                            MaxLife = 0.55,
-                            IsGold = false,
-                        });
-                    }
-                    if (t >= 1.0)
-                    {
-                        _treeState = 5; // Regrowing
-                        _treePhaseTime = 0;
-                        SpawnSnowBurst(116, topY + 398, 16, gold: true);
-                    }
-                    break;
-                }
-                case 5: // Regrowing (2.2 s: 0.45 s beat → sprout pops & springs up to full Sunflower tree!)
-                    if (_treePhaseTime >= 2.2)
-                    {
-                        _treeState = 0;
-                        _treePhaseTime = 0;
-                        SpawnSnowBurst(116, topY + 158, 14, gold: true);
-                    }
-                    break;
-            }
-        }
+        // 7. Update 13.4 s Golf 2 Cinema, Juicy Tree-Chop, Lantern Sway & Smart Focus-Return Triggers!
+        UpdateUpgradesFrame(dt, h);
 
-        // 8. Update particles (snow spray, snow crumbs, wood chips, golden sparkles).
+        // 8. Update particles (snow spray, snow crumbs, wood chips, exhaust clouds, golden sparkles).
         for (int i = _particles.Count - 1; i >= 0; i--)
         {
             var pt = _particles[i];
@@ -999,7 +816,8 @@ internal sealed class WinterOverlay : FrameworkElement
             }
             pt.X += pt.Vx * dt;
             pt.Y += pt.Vy * dt;
-            pt.Vy += (pt.IsGold ? 65.0 : 145.0) * dt;
+            double grav = pt.Kind switch { 1 => 65.0, 2 => 105.0, 3 => 210.0, 4 => -18.0, _ => 145.0 };
+            pt.Vy += grav * dt;
             _particles[i] = pt;
         }
 
@@ -1029,14 +847,14 @@ internal sealed class WinterOverlay : FrameworkElement
         // 3. Dynamic snow pillow along the top edge of the white sheet + pixel-art snowplow buggy!
         DrawSheetSnowAndPlow(dc, w);
 
-        // 4. Sidebar winter diorama: lush Team Sunflower tree, lantern, snowdrift, snowmen & rolling motion!
+        // 4. Sidebar winter diorama: true 2.5D depth-sorted hills, snowmen, Sunflower tree & 13.4 s Golf 2 Cinema!
         if (ShowSidebarScene && h >= 520)
         {
-            DrawSidebarDiorama(dc, h);
+            DrawSidebarDioramaUpgraded(dc, h);
         }
 
-        // 5. Foreground spray & golden celebration sparkle particles.
-        DrawParticles(dc);
+        // 5. Foreground spray, brushed snow crumbs, wood chips, exhaust & golden sparkles.
+        DrawParticlesUpgraded(dc);
     }
 
     private void DrawSnowfall(DrawingContext dc)
@@ -1149,95 +967,8 @@ internal sealed class WinterOverlay : FrameworkElement
         }
         dc.DrawGeometry(WinterTheme.SnowDrapeBrush, WinterTheme.SnowEdgePen, snowGeo);
 
-        // Draw Pixel-Art Blue Snowplow Buggy when plowing!
-        if (_plowActive)
-        {
-            bool beaconOn = ((int)(_time * 4.5) % 2) == 0;
-            double spriteW = 66;
-            double spriteH = 38;
-            double drawY = baseY - spriteH + 1;
-
-            if (beaconOn)
-            {
-                dc.DrawEllipse(WinterTheme.BeaconHalo, null, new Point(_plowX + 24, drawY + 3), 18, 18);
-            }
-
-            // Soft chugging exhaust cloud behind the tractor
-            double puff = (_time * 3.0) % 1.0;
-            dc.PushOpacity(0.32 * (1.0 - puff));
-            dc.DrawEllipse(WinterTheme.PureWhite, null, new Point(_plowX - (puff * 14), drawY + 13 - (puff * 10)), 2.8 + (puff * 3.5), 2.8 + (puff * 3.5));
-            dc.Pop();
-
-            var sprite = beaconOn ? WinterTheme.SnowplowBeaconOn : WinterTheme.SnowplowBeaconOff;
-            dc.DrawImage(sprite, new Rect(_plowX, drawY, spriteW, spriteH));
-        }
-    }
-
-    private void DrawSidebarDiorama(DrawingContext dc, double windowHeight)
-    {
-        double topY = windowHeight - 456;
-        dc.PushTransform(new TranslateTransform(0, topY));
-
-        // 1. Pre-baked static backdrop (hills & antique lantern post)
-        dc.DrawDrawing(StaticBackdrop);
-
-        // 2. Dynamic breathing warm lantern glow
-        double lanternPulse = 0.90 + (0.10 * Math.Sin(_time * 2.7));
-        dc.PushOpacity(0.42 * lanternPulse);
-        dc.DrawEllipse(WinterTheme.LanternGlow, null, new Point(46, 412), 52, 14);
-        dc.Pop();
-        dc.PushOpacity(lanternPulse);
-        dc.DrawEllipse(WinterTheme.LanternGlow, null, new Point(42, 330), 62, 62);
-        dc.Pop();
-
-        // 3. Team Sunflower Tree + Secret Axe Chop → VW Golf 2 Pickup → Regrow sequence!
-        DrawTreeAndGolfSequence(dc);
-
-        // 4. Built snowmen (up to 3, each with cozy outfit, blinking eyes & wave!)
-        for (int i = 0; i < _snowmen.Count; i++)
-        {
-            DrawSnowman(dc, _snowmen[i], 418);
-        }
-
-        // 5. In-progress stacked snowballs (1/3 or 2/3) before the 3rd ball pops the snowman!
-        if (_stackBalls > 0 && _snowmen.Count < SnowmanSlots.Length)
-        {
-            DrawPartialSnowmanStack(dc, _snowmen.Count, 418);
-        }
-
-        // 6. Rolling snow trail + currently rolling growing snowball!
-        if (_rollTrail.Count >= 2)
-        {
-            var trail = new StreamGeometry();
-            using (var ctx = trail.Open())
-            {
-                ctx.BeginFigure(new Point(_rollTrail[0].X, _rollTrail[0].Y - topY), false, false);
-                for (int i = 1; i < _rollTrail.Count; i++)
-                    ctx.LineTo(new Point(_rollTrail[i].X, _rollTrail[i].Y - topY), true, false);
-            }
-            dc.DrawGeometry(null, WinterTheme.TrailPen, trail);
-        }
-
-        if (_rolling.Active)
-        {
-            double localY = _rolling.GroundY - topY;
-            DrawRollingSnowball(dc, _rolling.X, localY - _rolling.Radius, _rolling.Radius, _rolling.Angle, _rolling.Radius / _rolling.TargetRadius);
-        }
-
-        // 7. Parabolic flying snowball arcing onto the snowman stack!
-        if (_flying.Active)
-        {
-            double t = _flying.Progress;
-            double x = _flying.StartX + ((_flying.TargetX - _flying.StartX) * t);
-            double arcHeight = 46.0 * Math.Sin(t * Math.PI);
-            double y = (_flying.StartY + ((_flying.TargetY - _flying.StartY) * t)) - arcHeight - topY;
-            DrawShadedSnowball(dc, x, y, _flying.Radius);
-        }
-
-        // 8. Pixel-Art Blue Mitten & Snow Shovel sitting cleanly in the bottom-left snowdrift!
-        DrawSidebarTools(dc);
-
-        dc.Pop();
+        // Draw Municipal-Orange Vector Snowplow Truck when plowing!
+        DrawOrangeSnowplowTruck(dc, baseY);
     }
 
     private void DrawSantaSleigh(DrawingContext dc, double windowWidth)
@@ -1254,165 +985,6 @@ internal sealed class WinterOverlay : FrameworkElement
         dc.DrawEllipse(WinterTheme.RudolphHalo, null, new Point(139, 5), 11, 11);
         dc.Pop();
         dc.Pop();
-        dc.Pop();
-    }
-
-    private void DrawTreeAndGolfSequence(DrawingContext dc)
-    {
-        // Clip cleanly at SidebarWidth so the Golf 2 drives neatly behind the white sheet!
-        dc.PushClip(new RectangleGeometry(new Rect(0, 0, SidebarWidth, 460)));
-
-        if (_treeState == 0)
-        {
-            // Normal standing Team Sunflower Tree (with subtle shake if just chopped!)
-            double shakeDeg = _chopAnim > 0 ? Math.Sin(_chopAnim * Math.PI * 3.0) * 5.2 * _chopAnim : 0;
-            dc.DrawEllipse(WinterTheme.IceShadow, null, new Point(116, 414), 56, 8);
-
-            dc.PushTransform(new RotateTransform(shakeDeg, 116, 414));
-            double starPulse = 0.88 + (0.12 * Math.Sin(_time * 2.2));
-            dc.PushOpacity(starPulse);
-            dc.DrawEllipse(WinterTheme.StarAura, null, new Point(116, 158), 44, 44);
-            dc.Pop();
-
-            dc.DrawDrawing(StaticTree);
-            dc.DrawEllipse(WinterTheme.PureWhite, null, new Point(116, 414), 16, 3.8);
-
-            // Visible V-notch carved into trunk after chop 1 or 2
-            if (_chopCount > 0)
-            {
-                double depth = _chopCount == 1 ? 6 : 11;
-                var notch = new StreamGeometry();
-                using (var ctx = notch.Open())
-                {
-                    ctx.BeginFigure(new Point(127, 393), true, true);
-                    ctx.LineTo(new Point(127 - depth, 398), true, false);
-                    ctx.LineTo(new Point(127, 403), true, false);
-                }
-                dc.DrawGeometry(WinterTheme.NightSkyBrush, null, notch);
-            }
-
-            // Twinkling tree fairy dots
-            for (int i = 0; i < TreeLights.Length; i++)
-            {
-                var pt = TreeLights[i];
-                double glow = 0.65 + (0.35 * Math.Sin((_time * 2.8) + (i * 1.3)));
-                dc.PushOpacity(glow);
-                dc.DrawEllipse(WinterTheme.BulbHaloWarm, null, pt, 6.2, 6.2);
-                dc.DrawEllipse(WinterTheme.PureWhite, null, pt, 1.5, 1.5);
-                dc.Pop();
-            }
-            dc.Pop();
-
-            // Forged lumberjack axe swinging into the trunk on click!
-            if (_chopAnim > 0)
-            {
-                double swingDeg = -58 + ((1.0 - _chopAnim) * 48);
-                dc.PushTransform(new TranslateTransform(124, 376));
-                dc.PushTransform(new RotateTransform(swingDeg, 36, 14));
-                dc.DrawDrawing(WinterTheme.AxeDrawing);
-                dc.Pop();
-                dc.Pop();
-            }
-        }
-        else if (_treeState == 1)
-        {
-            // Timber! Tipping smoothly from 0° to 84° onto the snowdrift
-            DrawStump(dc, 116, 414);
-            double t = Math.Min(1.0, _treePhaseTime / 0.75);
-            double angle = 84.0 * t * t;
-            dc.DrawEllipse(WinterTheme.IceShadow, null, new Point(116 + (t * 68), 416), 56, 7);
-            dc.PushTransform(new RotateTransform(angle, 116, 406));
-            dc.DrawDrawing(StaticTree);
-            dc.Pop();
-        }
-        else if (_treeState is 2 or 3 or 4)
-        {
-            // Wooden stump stays in the snow while the Tornado-Red VW Golf 2 pulls in & hauls the tree off!
-            DrawStump(dc, 116, 414);
-
-            // Fallen tree lying on snow (state 2) → hopping onto roof (state 3) → strapped on roof (state 4)
-            if (_treeState == 2)
-            {
-                dc.PushTransform(new RotateTransform(84, 116, 406));
-                dc.DrawDrawing(StaticTree);
-                dc.Pop();
-            }
-
-            // Draw our 1:1 VW Golf 2 (scaled nicely to ~185 px wide in the 300 px sidebar!)
-            const double carScale = 0.86;
-            double carTopY = 286;
-
-            // Tree strapped horizontally on top of the Golf 2 roof rack!
-            if (_treeState is 3 or 4)
-            {
-                double hop = _treeState == 3 ? Math.Sin(Math.Min(1.0, _treePhaseTime / 0.55) * Math.PI) * 24 : 0;
-                double loadT = _treeState == 3 ? Math.Min(1.0, _treePhaseTime / 0.55) : 1.0;
-                double tx = 116 + ((_golfX + 54 - 116) * loadT);
-                double ty = 406 + ((carTopY + 68 - 406) * loadT) - hop;
-                double treeS = 1.0 - (0.36 * loadT);
-
-                dc.PushTransform(new TranslateTransform(tx, ty));
-                dc.PushTransform(new RotateTransform(87));
-                dc.PushTransform(new ScaleTransform(treeS, treeS));
-                dc.PushTransform(new TranslateTransform(-116, -406));
-                dc.DrawDrawing(StaticTree);
-                dc.Pop();
-                dc.Pop();
-                dc.Pop();
-                dc.Pop();
-            }
-
-            dc.DrawEllipse(WinterTheme.IceShadow, null, new Point(_golfX + 98, 418), 80, 6);
-            dc.PushTransform(new TranslateTransform(_golfX, carTopY));
-            dc.PushTransform(new ScaleTransform(carScale, carScale));
-            dc.DrawDrawing(WinterTheme.Golf2BodyDrawing);
-
-            // Golden tie-down straps when tree is loaded on roof rack!
-            if (_treeState == 4 || (_treeState == 3 && _treePhaseTime > 0.35))
-            {
-                dc.DrawRoundedRectangle(WinterTheme.SunflowerGold, null, new Rect(64, 67, 2.6, 15), 1, 1);
-                dc.DrawRoundedRectangle(WinterTheme.SunflowerGold, null, new Rect(108, 67, 2.6, 15), 1, 1);
-            }
-
-            // Spinning multi-slot Golf 2 alloy wheels!
-            dc.PushTransform(new TranslateTransform(56, 136));
-            dc.PushTransform(new RotateTransform(_golfWheelDeg));
-            dc.DrawDrawing(WinterTheme.Golf2WheelDrawing);
-            dc.Pop();
-            dc.Pop();
-
-            dc.PushTransform(new TranslateTransform(170, 136));
-            dc.PushTransform(new RotateTransform(_golfWheelDeg));
-            dc.DrawDrawing(WinterTheme.Golf2WheelDrawing);
-            dc.Pop();
-            dc.Pop();
-
-            dc.Pop();
-            dc.Pop();
-        }
-        else if (_treeState == 5)
-        {
-            // Fresh sapling pops out of the snow & springs elastically back into the full Sunflower tree!
-            double t = Math.Clamp((_treePhaseTime - 0.45) / 1.75, 0, 1);
-            if (t <= 0)
-            {
-                DrawStump(dc, 116, 414);
-            }
-            else
-            {
-                double spring = t >= 1.0 ? 1.0 : 1.0 - (Math.Pow(2, -7 * t) * Math.Cos(t * Math.PI * 2.5));
-                double s = 0.14 + (0.86 * spring);
-                dc.DrawEllipse(WinterTheme.IceShadow, null, new Point(116, 414), 56 * Math.Min(1.0, s), 8 * Math.Min(1.0, s));
-                dc.PushTransform(new TranslateTransform(116, 414));
-                dc.PushTransform(new ScaleTransform(s, s));
-                dc.PushTransform(new TranslateTransform(-116, -414));
-                dc.DrawDrawing(StaticTree);
-                dc.Pop();
-                dc.Pop();
-                dc.Pop();
-            }
-        }
-
         dc.Pop();
     }
 
@@ -1470,142 +1042,6 @@ internal sealed class WinterOverlay : FrameworkElement
         dc.Pop();
     }
 
-    private void DrawSnowman(DrawingContext dc, Snowman sm, double groundY)
-    {
-        var (cx, s) = SnowmanSlots[sm.SlotIndex];
-
-        // Elastic overshoot pop-in scale when freshly built!
-        double p = sm.BirthProgress;
-        double popScale = p >= 1.0 ? 1.0 : 1.0 + (Math.Sin(p * Math.PI * 1.5) * 0.16 * (1.0 - p));
-        double totalScale = s * popScale;
-
-        dc.DrawEllipse(WinterTheme.IceShadow, null, new Point(cx, groundY + 4), 26 * s, 5.8 * s);
-
-        dc.PushTransform(new TranslateTransform(cx, groundY));
-        dc.PushTransform(new ScaleTransform(totalScale, totalScale));
-
-        // Gentle cheerful arm wave on birth!
-        double wave = p < 1.0 ? Math.Sin(p * Math.PI * 4) * 14.0 : Math.Sin((_time * 1.4) + sm.SlotIndex) * 2.5;
-
-        // Expressive twig arms
-        dc.PushTransform(new RotateTransform(-wave, -15, -52));
-        dc.DrawLine(WinterTheme.TwigPen, new Point(-15, -52), new Point(-34, -64));
-        dc.DrawLine(WinterTheme.TwigPen, new Point(-28, -60), new Point(-32, -69));
-        dc.DrawLine(WinterTheme.TwigPen, new Point(-26, -59), new Point(-36, -58));
-        dc.Pop();
-
-        dc.PushTransform(new RotateTransform(wave, 15, -52));
-        dc.DrawLine(WinterTheme.TwigPen, new Point(15, -52), new Point(34, -66));
-        dc.DrawLine(WinterTheme.TwigPen, new Point(27, -61), new Point(32, -70));
-        dc.DrawLine(WinterTheme.TwigPen, new Point(26, -59), new Point(36, -58));
-        dc.Pop();
-
-        // 3 plump, 3D-shaded snowballs
-        DrawShadedSnowball(dc, 0, -20, 22.5);
-        DrawShadedSnowball(dc, 0, -51, 16.5);
-        DrawShadedSnowball(dc, 0, -75, 12.6);
-
-        // Glossy coal buttons
-        for (int b = 0; b < 3; b++)
-        {
-            double by = -56 + (b * 7.5);
-            dc.DrawEllipse(WinterTheme.Coal, null, new Point(0, by), 2.0, 2.0);
-            dc.DrawEllipse(WinterTheme.PureWhite, null, new Point(-0.6, by - 0.6), 0.55, 0.55);
-        }
-
-        // Cozy knitted scarf (3 unique team outfits!)
-        Brush scarfMain = sm.StyleIndex switch { 0 => WinterTheme.SunflowerAmber, 1 => WinterTheme.CyanKnit, _ => WinterTheme.PineScarf };
-        Brush scarfStripe = sm.StyleIndex switch { 0 => WinterTheme.SunflowerGold, 1 => WinterTheme.CyanKnitLight, _ => WinterTheme.SunflowerGold };
-        dc.DrawRoundedRectangle(scarfMain, null, new Rect(-13.5, -65.5, 27, 6.2), 3.1, 3.1);
-        dc.DrawRoundedRectangle(scarfMain, null, new Rect(6.5, -62, 6.8, 19), 2.5, 2.5);
-        dc.DrawRoundedRectangle(scarfStripe, null, new Rect(7.2, -56, 5.4, 2.2), 0.8, 0.8);
-        dc.DrawRoundedRectangle(scarfStripe, null, new Rect(7.2, -50.5, 5.4, 2.2), 0.8, 0.8);
-
-        // Rosy winter cheeks
-        dc.DrawEllipse(WinterTheme.CheekPink, null, new Point(-6.8, -72.5), 2.7, 1.5);
-        dc.DrawEllipse(WinterTheme.CheekPink, null, new Point(6.8, -72.5), 2.7, 1.5);
-
-        // Glossy coal eyes (with adorable periodic blink!)
-        if (sm.BlinkTimer > 0)
-        {
-            dc.DrawLine(WinterTheme.BlinkPen, new Point(-5.8, -77.5), new Point(-2.6, -77.5));
-            dc.DrawLine(WinterTheme.BlinkPen, new Point(2.6, -77.5), new Point(5.8, -77.5));
-        }
-        else
-        {
-            dc.DrawEllipse(WinterTheme.Coal, null, new Point(-4.2, -77.6), 1.75, 1.75);
-            dc.DrawEllipse(WinterTheme.Coal, null, new Point(4.2, -77.6), 1.75, 1.75);
-            dc.DrawEllipse(WinterTheme.PureWhite, null, new Point(-4.8, -78.2), 0.55, 0.55);
-            dc.DrawEllipse(WinterTheme.PureWhite, null, new Point(3.6, -78.2), 0.55, 0.55);
-        }
-
-        // Shaded carrot nose
-        var nose = new StreamGeometry();
-        using (var ctx = nose.Open())
-        {
-            ctx.BeginFigure(new Point(0, -76.0), true, true);
-            ctx.LineTo(new Point(11.5, -73.8), true, false);
-            ctx.LineTo(new Point(0, -72.0), true, false);
-        }
-        dc.DrawGeometry(WinterTheme.CarrotOrange, null, nose);
-
-        // Warm coal smile
-        dc.DrawEllipse(WinterTheme.Coal, null, new Point(-4.2, -69.5), 0.95, 0.95);
-        dc.DrawEllipse(WinterTheme.Coal, null, new Point(-1.6, -68.2), 0.95, 0.95);
-        dc.DrawEllipse(WinterTheme.Coal, null, new Point(1.6, -68.2), 0.95, 0.95);
-        dc.DrawEllipse(WinterTheme.Coal, null, new Point(4.2, -69.5), 0.95, 0.95);
-
-        // Hat / Knit Beanie per outfit!
-        if (sm.StyleIndex == 0)
-        {
-            // Team Sunflower Signature Top Hat + mini Sunflower tucked into golden band!
-            dc.DrawRoundedRectangle(WinterTheme.Coal, null, new Rect(-15.5, -87.5, 31, 3.8), 1.9, 1.9);
-            dc.DrawRoundedRectangle(WinterTheme.HatBody, null, new Rect(-10.2, -103, 20.4, 16.5), 2.2, 2.2);
-            dc.DrawRectangle(WinterTheme.SunflowerAmber, null, new Rect(-10.2, -90.5, 20.4, 3.2));
-            dc.DrawEllipse(WinterTheme.PureWhite, null, new Point(0, -103), 8.2, 2.2);
-            DrawSunflower(dc, -9.8, -90.0, 0.65, -14);
-        }
-        else
-        {
-            // Cozy Ribbed Knit Pom-Pom Beanie (Nordic Cyan or Holiday Berry)
-            Brush knitMain = sm.StyleIndex == 1 ? WinterTheme.CyanKnit : WinterTheme.BerryKnit;
-            Brush knitLight = sm.StyleIndex == 1 ? WinterTheme.CyanKnitLight : WinterTheme.BerryKnitLight;
-            dc.DrawEllipse(knitMain, null, new Point(0, -88), 11.2, 10.5);
-            dc.DrawRoundedRectangle(knitLight, null, new Rect(-12.2, -89.2, 24.4, 5.2), 2.6, 2.6);
-            dc.DrawRoundedRectangle(knitMain, null, new Rect(-11.2, -88.2, 22.4, 3.2), 1.6, 1.6);
-            // Fluffy white pom-pom on top
-            dc.DrawEllipse(WinterTheme.PureWhite, null, new Point(0, -99.5), 4.6, 4.4);
-        }
-
-        dc.Pop();
-        dc.Pop();
-    }
-
-    private void DrawPartialSnowmanStack(DrawingContext dc, int slotIdx, double groundY)
-    {
-        var (cx, s) = SnowmanSlots[slotIdx];
-        double squash = 1.0 + (Math.Sin(_stackBounce * Math.PI) * 0.12);
-        double stretch = 1.0 / squash;
-
-        dc.DrawEllipse(WinterTheme.IceShadow, null, new Point(cx, groundY + 4), 24 * s, 5.2 * s);
-        dc.PushTransform(new TranslateTransform(cx, groundY));
-        dc.PushTransform(new ScaleTransform(s * squash, s * stretch));
-
-        DrawShadedSnowball(dc, 0, -20, 22.0);
-        if (_stackBalls >= 2)
-            DrawShadedSnowball(dc, 0, -51, 16.0);
-
-        // Soft dotted outline hinting at the next ball!
-        double nextY = _stackBalls == 1 ? -51 : -75;
-        double nextR = _stackBalls == 1 ? 15.5 : 11.5;
-        dc.DrawEllipse(null, WinterTheme.GhostBallPen, new Point(0, nextY), nextR, nextR);
-        dc.Pop();
-        dc.Pop();
-
-        // Crisp subtle counter badge ("1 / 3" or "2 / 3")
-        DrawMiniBadge(dc, cx, groundY - (98 * s), $"{_stackBalls} / 3");
-    }
-
     private void DrawRollingSnowball(DrawingContext dc, double cx, double cy, double r, double angleRad, double fullness)
     {
         dc.DrawEllipse(WinterTheme.IceShadow, null, new Point(cx, cy + r + 1), r * 1.12, Math.Max(2.5, r * 0.25));
@@ -1643,30 +1079,6 @@ internal sealed class WinterOverlay : FrameworkElement
         dc.DrawEllipse(WinterTheme.Snowball3D, null, new Point(cx, cy), r, r);
     }
 
-    private void DrawSidebarTools(DrawingContext dc)
-    {
-        // Pixel-Art Mitten (Build Snowman) + Snow Shovel (Trigger Snowplow & Clear)
-        var mittenRect = new Rect(14, 418, 22, 28);
-        var shovelRect = new Rect(44, 412, 30, 34);
-
-        if (_hoverMitten || _rolling.Active)
-            dc.DrawRoundedRectangle(WinterTheme.PillBg, WinterTheme.ToolActivePen, new Rect(10, 414, 30, 35), 8, 8);
-        if (_hoverShovel)
-            dc.DrawRoundedRectangle(WinterTheme.PillBg, WinterTheme.ToolActivePen, new Rect(41, 409, 36, 40), 8, 8);
-
-        dc.DrawImage(WinterTheme.MittenSprite, mittenRect);
-        dc.DrawImage(WinterTheme.ShovelSprite, shovelRect);
-
-        if (_hoverShovel)
-            DrawMiniBadge(dc, 60, 398, "Plow & reset");
-        else if (_hoverMitten || _hintOpacity > 0.05)
-        {
-            dc.PushOpacity(_hoverMitten ? 1.0 : _hintOpacity);
-            DrawMiniBadge(dc, 128, 398, "Roll 3 balls → Snowman");
-            dc.Pop();
-        }
-    }
-
     private void DrawMiniBadge(DrawingContext dc, double cx, double cy, string label)
     {
         var ft = new FormattedText(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
@@ -1677,26 +1089,6 @@ internal sealed class WinterOverlay : FrameworkElement
         double x = Math.Clamp(cx - (pw * 0.5), 8, SidebarWidth - pw - 8);
         dc.DrawRoundedRectangle(WinterTheme.PillBg, null, new Rect(x, cy - (ph * 0.5), pw, ph), 9, 9);
         dc.DrawText(ft, new Point(x + 7, cy - (ft.Height * 0.5)));
-    }
-
-    private void DrawParticles(DrawingContext dc)
-    {
-        for (int i = 0; i < _particles.Count; i++)
-        {
-            var pt = _particles[i];
-            double alpha = Math.Clamp(pt.Life / pt.MaxLife, 0, 1);
-            dc.PushOpacity(alpha);
-            if (pt.IsGold)
-            {
-                dc.DrawEllipse(WinterTheme.SunflowerGold, null, new Point(pt.X, pt.Y), pt.Radius, pt.Radius);
-                dc.DrawEllipse(WinterTheme.PureWhite, null, new Point(pt.X, pt.Y), pt.Radius * 0.45, pt.Radius * 0.45);
-            }
-            else
-            {
-                dc.DrawEllipse(WinterTheme.PureWhite, null, new Point(pt.X, pt.Y), pt.Radius, pt.Radius);
-            }
-            dc.Pop();
-        }
     }
 
     // ── Lightweight value structs (zero heap churn) ──
@@ -1710,7 +1102,7 @@ internal sealed class WinterOverlay : FrameworkElement
     private struct Particle
     {
         public double X, Y, Vx, Vy, Radius, Life, MaxLife;
-        public bool IsGold;
+        public byte Kind; // 0 = white snow, 1 = gold sparkle, 2 = brushed crumb, 3 = wood chip, 4 = cold exhaust
     }
 
     private struct RollingBall

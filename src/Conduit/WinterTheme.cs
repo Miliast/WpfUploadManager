@@ -12,7 +12,7 @@ namespace Conduit;
 /// between the default grey shell and the deep winter-night shell – the white working sheet stays untouched.
 /// Also caches all frozen brushes, pens, radial glow gradients and crisp pixel-art sprites used by <see cref="WinterOverlay"/>.
 /// </summary>
-internal static class WinterTheme
+internal static partial class WinterTheme
 {
     public static bool IsEnabled { get; private set; }
 
